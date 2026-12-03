@@ -41,7 +41,7 @@ hostflow/                         -> copiar para <frontend>/modules/hostflow
 │   ├── submit/SubmitHandler.php, NullSubmitHandler.php, TopdeskSubmitHandler.php   pós-submit
 │   └── topdesk/                  TopdeskSettings (config), TopdeskClient (REST), ZabbixExport (arquivo de importação)
 ├── views/                        hostflow.*.php (todo texto passa por CTag, que escapa HTML)
-├── assets/js/                    hostflow.builder.js (construtor), hostflow.request.js (form), hostflow.common.js
+├── assets/js/                    hostflow.builder.js (construtor), hostflow.preview.js (preview ao vivo), hostflow.request.js (form), hostflow.common.js
 ├── assets/css/hostflow.css
 └── examples/                     3 formulários e 3 listas de exemplo
 config/hostflow.conf.php.example  -> /etc/zabbix/hostflow.conf.php
@@ -127,6 +127,7 @@ semanage fcontext -a -t httpd_sys_rw_content_t '/var/lib/zabbix-hostflow(/.*)?' 
 2. **Listas:** abra *Listas de valores* e edite `sites` com os valores do seu ambiente. Um item por linha: `SITE_A | Site A | regiao=NORTE; cliente=CLIENTE_A`.
 3. **Construtor:** abra *Formulários › Novo switch*.
    - Troque os proxies permitidos (`proxy-01/02` são fictícios) e a árvore de grupos (`Sites/...`) pela do seu ambiente, e salve. O save confere se templates, proxies e grupos citados existem, e recusa com a lista do que falta.
+   - Os cartões abrem e recolhem pelo cabeçalho e podem ser arrastados. O preview à direita é funcional: preencha e veja as condições e o *Host resultante* mudarem. Grupos, templates e proxies sem lista de permitidos são simulados com texto. *Ocultar preview* libera a largura e **Ctrl+S** salva.
    - Teste também a aba **JSON**: um JSON inválido volta com o erro e o texto é preservado.
 4. **Preenchimento (criação):** em *Nova solicitação › Novo switch*, faça estes testes:
    - envie vazio: a página volta com os erros por campo;

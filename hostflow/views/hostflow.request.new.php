@@ -55,7 +55,14 @@ if ($data['mode'] === 'picker') {
 			);
 		}
 
-		$page->addItem([(new CTag('h3', true, $type_label))->addClass('hf-section-title'), $cards]);
+		$page->addItem(
+			(new CTag('details', true, [
+				new CTag('summary', true, $type_label.' ('.count($by_type[$type]).')'),
+				$cards
+			]))
+				->addClass('hf-box')
+				->setAttribute('open', 'open')
+		);
 	}
 
 	$page->show();
@@ -95,17 +102,24 @@ if ($data['mode'] === 'done') {
 	}
 
 	$page->addItem([
-		(new CTag('h3', true, _('Dados informados')))->addClass('hf-section-title'),
-		$summary,
-		(new CTag('h3', true, $data['form']['tipo'] === 'create' ? _('Host a ser criado') : _('Alterações propostas')))
-			->addClass('hf-section-title'),
-		$diff,
+		(new CTag('details', true, [new CTag('summary', true, _('Dados informados')), $summary]))
+			->addClass('hf-box')
+			->setAttribute('open', 'open'),
+		(new CTag('details', true, [
+			new CTag('summary', true, $data['form']['tipo'] === 'create'
+				? _('Host a ser criado')
+				: _('Alterações propostas')
+			),
+			$diff
+		]))
+			->addClass('hf-box')
+			->setAttribute('open', 'open'),
 		(new CTag('details', true, [
 			new CTag('summary', true, _('Payload técnico (JSON)')),
 			(new CTag('pre', true, json_encode($s['payload'],
 				JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
 			)))->addClass('hf-mono hf-json')
-		]))->addClass('hf-details'),
+		]))->addClass('hf-box'),
 		(new CDiv([
 			new CRedirectButton(_('Nova solicitação'), $new_url),
 			(new CRedirectButton(_('Outra com este formulário'), (new CUrl('zabbix.php'))

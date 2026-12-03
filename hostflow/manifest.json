@@ -3,7 +3,7 @@
 	"id": "hostflow",
 	"name": "HostFlow - Solicitações de hosts",
 	"namespace": "HostFlow",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"author": "HostFlow",
 	"description": "Formulários padronizados para solicitar criação, alteração, movimentação e exclusão de hosts.",
 	"actions": {
@@ -56,6 +56,6 @@
 	},
 	"assets": {
 		"css": ["hostflow.css"],
-		"js": ["hostflow.common.js", "hostflow.builder.js", "hostflow.request.js"]
+		"js": ["hostflow.common.js", "hostflow.preview.js", "hostflow.builder.js", "hostflow.request.js"]
 	}
 }

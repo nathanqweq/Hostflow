@@ -47,9 +47,13 @@ abstract class BaseAction extends CController {
 			$lists[] = [
 				'id' => $id,
 				'nome' => $list['nome'] ?? $id,
-				// Para o editor de condições oferecer os valores da lista como caixas de seleção.
+				// [valor, rótulo, atributos]: usado no editor de condições e no preview.
 				'itens' => array_map(static function (array $item): array {
-					return [(string) $item['valor'], (string) ($item['rotulo'] ?? $item['valor'])];
+					return [
+						(string) $item['valor'],
+						(string) ($item['rotulo'] ?? $item['valor']),
+						(object) ($item['attrs'] ?? [])
+					];
 				}, $list['itens'] ?? [])
 			];
 		}

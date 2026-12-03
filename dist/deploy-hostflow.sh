@@ -121,9 +121,13 @@ abstract class BaseAction extends CController {
 			$lists[] = [
 				'id' => $id,
 				'nome' => $list['nome'] ?? $id,
-				// Para o editor de condições oferecer os valores da lista como caixas de seleção.
+				// [valor, rótulo, atributos]: usado no editor de condições e no preview.
 				'itens' => array_map(static function (array $item): array {
-					return [(string) $item['valor'], (string) ($item['rotulo'] ?? $item['valor'])];
+					return [
+						(string) $item['valor'],
+						(string) ($item['rotulo'] ?? $item['valor']),
+						(object) ($item['attrs'] ?? [])
+					];
 				}, $list['itens'] ?? [])
 			];
 		}
@@ -1187,7 +1191,7 @@ cat > "$MOD/assets/css/hostflow.css" <<'HOSTFLOW_EOF'
 	padding: 10px 14px;
 	border-left: 4px solid #0275b8;
 	background: rgba(2, 117, 184, .08);
-	border-radius: 2px;
+	border-radius: 6px;
 }
 
 .hf-alert ul {
@@ -1248,14 +1252,6 @@ cat > "$MOD/assets/css/hostflow.css" <<'HOSTFLOW_EOF'
 	font-size: 14px;
 }
 
-.hf-details {
-	margin-top: 16px;
-}
-
-.hf-details summary {
-	cursor: pointer;
-}
-
 .hf-json {
 	max-height: 420px;
 	overflow: auto;
@@ -1280,27 +1276,55 @@ cat > "$MOD/assets/css/hostflow.css" <<'HOSTFLOW_EOF'
 	margin: 16px 0;
 }
 
+/* caixas recolhíveis (details) */
+
+.hf-box {
+	margin: 0 0 14px;
+	border: 1px solid rgba(127, 127, 127, .28);
+	border-radius: 8px;
+	padding: 0 14px;
+}
+
+.hf-box > summary {
+	cursor: pointer;
+	padding: 11px 0;
+	font-weight: bold;
+}
+
+.hf-box[open] {
+	padding-bottom: 14px;
+}
+
+/* formulário de solicitação */
+
+#hf-request-form .form-grid {
+	border: 1px solid rgba(127, 127, 127, .28);
+	border-radius: 8px;
+	padding: 18px;
+	max-width: 1000px;
+}
+
 /* cartões de escolha de formulário */
 
 .hf-cards {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-	gap: 10px;
-	max-width: 1200px;
+	gap: 12px;
 }
 
 .hf-card {
 	display: block;
-	padding: 12px 14px;
-	border: 1px solid rgba(127, 127, 127, .35);
+	padding: 14px 16px;
+	border: 1px solid rgba(127, 127, 127, .28);
 	border-left: 4px solid #0275b8;
-	border-radius: 2px;
+	border-radius: 8px;
 	text-decoration: none;
+	transition: background .15s;
 }
 
 .hf-card:hover,
 .hf-card:focus {
-	background: rgba(127, 127, 127, .08);
+	background: rgba(2, 117, 184, .08);
 }
 
 .hf-card-update { border-left-color: #f0a14a; }
@@ -1308,47 +1332,288 @@ cat > "$MOD/assets/css/hostflow.css" <<'HOSTFLOW_EOF'
 .hf-card-delete { border-left-color: #e45959; }
 
 .hf-card-desc {
-	margin-top: 4px;
+	margin-top: 5px;
 	opacity: .75;
 }
 
-/* construtor */
+/* construtor: estrutura. O prefixo #hf-builder vence os estilos globais de button/input do Zabbix. */
 
-#hf-builder {
-	max-width: 1280px;
+#hf-builder-form .hf-builder-actions {
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+	align-items: center;
+	margin: 14px 0 0;
+	padding: 10px 0;
+	background: var(--hf-bg);
+	border-top: 1px solid rgba(127, 127, 127, .28);
 }
 
-.hf-b-tabs {
+.hf-b-status {
+	opacity: .7;
+}
+
+.hf-b-status.hf-b-dirty {
+	opacity: 1;
+	color: #d0842b;
+}
+
+.hf-b-toolbar {
 	display: flex;
 	gap: 6px;
+	align-items: center;
 	margin-bottom: 12px;
 }
 
-.hf-b-section {
-	margin: 0 0 18px;
+.hf-b-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(320px, 38%);
+	gap: 18px;
+	align-items: start;
 }
 
-.hf-b-section h4 {
+.hf-b-layout.hf-no-preview {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.hf-no-preview .hf-p {
+	display: none;
+}
+
+.hf-b-spacer {
+	flex: 1;
+}
+
+.hf-b-actions {
+	display: flex;
+	gap: 4px;
+	align-items: center;
+	flex: none;
+}
+
+/* construtor: seções e cartões */
+
+.hf-b-section {
+	margin: 0 0 14px;
+	border: 1px solid rgba(127, 127, 127, .28);
+	border-radius: 8px;
+}
+
+.hf-b-section-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 9px 12px;
+	cursor: pointer;
+	user-select: none;
+}
+
+.hf-b-section-head h4 {
+	margin: 0;
 	font-size: 14px;
+}
+
+.hf-b-section-body {
+	padding: 4px 12px 12px;
+}
+
+.hf-b-section-body .hf-b-section-hint {
 	margin: 0 0 8px;
 }
+
+#hf-builder .hf-b-chevron {
+	width: 22px;
+	min-width: 22px;
+	height: 22px;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	flex: none;
+	line-height: 1;
+}
+
+#hf-builder .hf-b-chevron::before {
+	content: "";
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	border: solid currentColor;
+	border-width: 0 2px 2px 0;
+	transform: translateX(-1px) rotate(-45deg);
+	transition: transform .15s;
+}
+
+#hf-builder .hf-b-chevron.hf-open::before {
+	transform: translateY(-2px) rotate(45deg);
+}
+
+#hf-builder .hf-b-icon,
+#hf-builder .hf-b-link {
+	min-width: 26px;
+	min-height: 0;
+	height: 24px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	opacity: .75;
+	line-height: 1;
+}
+
+#hf-builder .hf-b-chevron:hover,
+#hf-builder .hf-b-icon:hover,
+#hf-builder .hf-b-icon:focus,
+#hf-builder .hf-b-link:hover,
+#hf-builder .hf-b-link:focus {
+	background: rgba(127, 127, 127, .2);
+	opacity: 1;
+}
+
+#hf-builder .hf-b-danger:hover,
+#hf-builder .hf-b-danger:focus {
+	background: rgba(228, 89, 89, .18);
+	color: #e45959;
+}
+
+#hf-builder button:focus-visible {
+	outline: 2px solid #0275b8;
+	outline-offset: 1px;
+}
+
+.hf-b-card {
+	border: 1px solid rgba(127, 127, 127, .28);
+	border-radius: 6px;
+	margin-bottom: 8px;
+	background: rgba(127, 127, 127, .04);
+}
+
+.hf-b-card.hf-open {
+	border-color: rgba(2, 117, 184, .6);
+}
+
+.hf-b-card.hf-b-has-issue {
+	border-left: 3px solid #d0842b;
+}
+
+.hf-b-card-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 7px 8px;
+	cursor: pointer;
+}
+
+.hf-b-card-head:hover {
+	background: rgba(127, 127, 127, .08);
+}
+
+.hf-b-handle {
+	cursor: grab;
+	opacity: .5;
+	padding: 2px 3px;
+	user-select: none;
+}
+
+.hf-b-summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	align-items: center;
+	flex: 1;
+	min-width: 0;
+}
+
+.hf-b-summary > * {
+	max-width: 100%;
+	box-sizing: border-box;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hf-b-id {
+	opacity: .65;
+	font-size: 11px;
+}
+
+.hf-b-chip {
+	padding: 1px 8px;
+	border-radius: 10px;
+	background: rgba(127, 127, 127, .16);
+	font-size: 11px;
+	line-height: 16px;
+}
+
+.hf-b-chip-type { background: rgba(2, 117, 184, .16); }
+.hf-b-chip-cond { background: rgba(160, 122, 224, .22); }
+.hf-b-chip-map { background: rgba(60, 170, 110, .18); }
+
+.hf-b-warn {
+	flex: none;
+	padding: 1px 8px;
+	border-radius: 10px;
+	background: rgba(240, 161, 74, .28);
+	font-size: 11px;
+	font-weight: bold;
+	cursor: help;
+}
+
+.hf-b-warn[hidden] {
+	display: none;
+}
+
+.hf-b-card-body {
+	padding: 12px;
+	border-top: 1px solid rgba(127, 127, 127, .2);
+}
+
+.hf-b-dragging {
+	opacity: .4;
+}
+
+.hf-b-drop-before { box-shadow: 0 -3px 0 #0275b8; }
+.hf-b-drop-after { box-shadow: 0 3px 0 #0275b8; }
+
+.hf-b-flash {
+	animation: hf-flash 1.2s;
+}
+
+@keyframes hf-flash {
+	from { background: rgba(2, 117, 184, .25); }
+}
+
+#hf-builder .hf-b-add {
+	width: 100%;
+	height: 34px;
+	border: 1px dashed rgba(127, 127, 127, .6);
+	border-radius: 6px;
+	text-align: center;
+	cursor: pointer;
+}
+
+/* construtor: controles */
 
 .hf-b-row {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 10px 16px;
-	margin-bottom: 8px;
-	align-items: flex-end;
+	gap: 10px 14px;
+	margin-bottom: 10px;
+	align-items: flex-start;
 }
 
 .hf-b-prop {
 	display: flex;
 	flex-direction: column;
-	min-width: 180px;
+	flex: 1 1 150px;
+	min-width: 0;
 }
 
 .hf-b-grow {
-	flex: 1 1 280px;
+	flex: 2 1 240px;
 }
 
 .hf-b-prop input[type="text"],
@@ -1356,6 +1621,13 @@ cat > "$MOD/assets/css/hostflow.css" <<'HOSTFLOW_EOF'
 .hf-b-prop textarea {
 	width: 100%;
 	box-sizing: border-box;
+}
+
+#hf-builder input[type="text"],
+#hf-builder select,
+#hf-builder textarea {
+	border-radius: 4px;
+	max-width: 100%;
 }
 
 .hf-b-label {
@@ -1377,92 +1649,53 @@ cat > "$MOD/assets/css/hostflow.css" <<'HOSTFLOW_EOF'
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;
-	white-space: nowrap;
-	padding-bottom: 4px;
 }
 
-.hf-b-card {
-	border: 1px solid rgba(127, 127, 127, .35);
-	border-radius: 2px;
-	margin-bottom: 10px;
+.hf-b-group {
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px solid rgba(127, 127, 127, .18);
 }
 
-.hf-b-card-head {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 6px 10px;
-	background: rgba(127, 127, 127, .08);
-	border-bottom: 1px solid rgba(127, 127, 127, .25);
-}
-
-.hf-b-card-num {
-	opacity: .6;
-	min-width: 28px;
-}
-
-.hf-b-spacer {
-	flex: 1;
-}
-
-.hf-b-card-body {
-	padding: 10px;
-}
-
-.hf-b-icon {
-	min-width: 28px;
-	padding: 0 6px;
-}
-
-.hf-b-danger {
-	color: #e45959;
-}
-
-.hf-b-tab-on {
-	pointer-events: none;
-}
-
-.hf-b-maps {
-	margin-top: 6px;
-}
-
-.hf-b-table {
-	width: 100%;
-	border-collapse: collapse;
-	margin: 4px 0 6px;
-}
-
-.hf-b-table th {
-	text-align: left;
+.hf-b-group-title {
 	font-weight: bold;
-	padding: 4px 6px;
-	border-bottom: 1px solid rgba(127, 127, 127, .3);
+	margin-bottom: 6px;
 }
 
-.hf-b-table td {
-	padding: 4px 6px;
-	vertical-align: top;
-	border-bottom: 1px solid rgba(127, 127, 127, .15);
-}
-
-.hf-b-table input[type="text"],
-.hf-b-table select {
-	width: 100%;
-	box-sizing: border-box;
+.hf-b-map {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	margin-bottom: 8px;
 }
 
 .hf-b-target,
 .hf-b-mode,
 .hf-b-cond {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 6px;
 	align-items: center;
+	min-width: 0;
+}
+
+#hf-builder .hf-b-target-base {
+	width: 220px;
+}
+
+#hf-builder .hf-b-target-name {
+	width: 140px;
+}
+
+#hf-builder .hf-b-map-value {
+	flex: 1 1 180px;
+	min-width: 0;
 }
 
 .hf-b-cond-rules {
 	flex-direction: column;
 	align-items: stretch;
-	gap: 4px;
 }
 
 .hf-b-rule {
@@ -1470,57 +1703,37 @@ cat > "$MOD/assets/css/hostflow.css" <<'HOSTFLOW_EOF'
 	flex-wrap: wrap;
 	gap: 6px;
 	align-items: center;
+	padding: 6px 8px;
+	border-radius: 6px;
+	background: rgba(160, 122, 224, .08);
 }
 
 .hf-b-rule select {
-	width: auto;
-	min-width: 140px;
+	min-width: 120px;
 }
 
-.hf-b-rule-logic {
-	min-width: 64px !important;
+#hf-builder .hf-b-rule-logic {
+	min-width: 56px;
 	font-weight: bold;
-}
-
-span.hf-b-rule-logic {
-	display: inline-block;
-	text-align: center;
 }
 
 .hf-b-vals {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 2px 12px;
-	max-width: 520px;
-}
-
-.hf-b-vals-text {
-	min-width: 200px;
 }
 
 .hf-b-cond-foot {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 10px;
 	align-items: center;
-}
-
-.hf-b-target-base {
-	min-width: 220px;
-}
-
-.hf-b-target-name {
-	min-width: 140px;
 }
 
 .hf-b-json {
 	width: 100%;
 	min-height: 520px;
 	box-sizing: border-box;
-}
-
-.hf-b-help {
-	margin: 8px 0 0;
-	max-width: 900px;
 }
 
 .hf-b-help summary {
@@ -1532,6 +1745,177 @@ span.hf-b-rule-logic {
 	margin: 6px 0 0 18px;
 	list-style: disc;
 }
+
+/* preview ao vivo */
+
+.hf-p {
+	position: sticky;
+	top: 10px;
+	display: flex;
+	flex-direction: column;
+	max-height: calc(100vh - 90px);
+	border: 1px solid rgba(127, 127, 127, .28);
+	border-radius: 8px;
+	background: var(--hf-bg);
+	overflow: hidden;
+}
+
+.hf-p-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	padding: 8px 10px;
+	border-bottom: 1px solid rgba(127, 127, 127, .28);
+}
+
+#hf-builder .hf-p-tab,
+#hf-builder .hf-p-reset {
+	min-height: 28px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 14px;
+	background: none;
+	color: inherit;
+}
+
+#hf-builder .hf-p-tab:hover,
+#hf-builder .hf-p-reset:hover {
+	background: rgba(127, 127, 127, .15);
+}
+
+#hf-builder .hf-p-tab.hf-on {
+	background: rgba(2, 117, 184, .18);
+	font-weight: bold;
+}
+
+#hf-builder .hf-p-reset {
+	margin-left: auto;
+	opacity: .7;
+}
+
+.hf-p-body {
+	padding: 14px;
+	overflow: auto;
+	min-height: 0;
+}
+
+.hf-p-title {
+	font-size: 18px;
+	margin-bottom: 4px;
+}
+
+.hf-p-desc {
+	opacity: .75;
+	margin-bottom: 12px;
+}
+
+.hf-p-note {
+	margin: 8px 0;
+	padding: 7px 10px;
+	border-radius: 6px;
+	background: rgba(240, 161, 74, .15);
+}
+
+.hf-p-field {
+	margin: 12px 0;
+}
+
+#hf-builder .hf-p-label {
+	display: block;
+	min-height: 0;
+	height: auto;
+	padding: 0;
+	margin-bottom: 4px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font-weight: bold;
+	line-height: 18px;
+	text-align: left;
+	white-space: normal;
+}
+
+#hf-builder button.hf-p-label:hover {
+	text-decoration: underline;
+}
+
+#hf-builder .hf-p-req::after {
+	content: " *";
+	color: #e45959;
+}
+
+.hf-p-field > input,
+.hf-p-field > select,
+.hf-p-field > textarea {
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.hf-p-hint,
+.hf-p-foot {
+	opacity: .7;
+	font-size: 11px;
+	margin-top: 3px;
+}
+
+.hf-p-check {
+	display: block;
+	padding: 2px 0;
+}
+
+.hf-p-checklist {
+	max-height: 180px;
+	overflow: auto;
+}
+
+.hf-p-empty {
+	padding: 10px 0;
+	opacity: .7;
+	font-style: italic;
+}
+
+.hf-p-group {
+	margin-top: 14px;
+}
+
+.hf-p-group-title {
+	font-weight: bold;
+	margin-bottom: 3px;
+}
+
+.hf-p-line {
+	display: flex;
+	gap: 10px;
+	padding: 4px 0;
+	border-top: 1px solid rgba(127, 127, 127, .18);
+}
+
+.hf-p-key {
+	flex: 0 0 38%;
+	opacity: .75;
+	overflow-wrap: anywhere;
+}
+
+.hf-p-val {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+	.hf-b-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.hf-p {
+		position: static;
+		max-height: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hf-b-flash { animation: none; }
+}
 HOSTFLOW_EOF
 
 # ---- assets/js/hostflow.builder.js
@@ -1539,14 +1923,20 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 /*
  * HostFlow: construtor visual de formulários.
  *
- * Mantém a definição em memória (state), redesenha a tela em mudanças estruturais e,
- * ao salvar, serializa tudo no campo oculto "definition". A aba JSON edita a mesma definição.
+ * Mantém a definição em memória (state), redesenha a coluna de edição em mudanças estruturais e
+ * atualiza o preview (hostflow.preview.js) a cada alteração. Ao salvar, serializa tudo no campo oculto "definition". A aba JSON edita a mesma definição.
  * Toda validação definitiva acontece no servidor (FormSchema).
  */
 (function () {
 	'use strict';
 
-	var root, cfg, state, tab = 'visual', jsonText = '';
+	var root, main, layout, cfg, state, preview, tab = 'visual', jsonText = '', baseline = '';
+
+	// Estado só da tela: fica fora da definição para não ser gravado no JSON.
+	var opened = new WeakSet();   // campos e valores fixos expandidos
+	var autoId = new WeakSet();   // itens cujo ID ainda acompanha o rótulo
+	var closedSections = {};
+	var drag = null;
 
 	/* ------------------------------------------------------------ helpers */
 
@@ -1793,7 +2183,7 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 			);
 		}
 
-		return h('div', {class: 'hf-b-mode hf-b-muted', text: '—'});
+		return null;
 	}
 
 	/*
@@ -1931,7 +2321,7 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 					}
 
 					render();
-				}, 'btn-alt hf-b-icon', 'Remover regra')
+				}, 'hf-b-icon hf-b-danger', 'Remover regra')
 			);
 		});
 
@@ -1951,49 +2341,349 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 		);
 	}
 
+	/* ------------------------------------------------------------ ids e verificação rápida */
+
+	function slug(text, sep, max) {
+		return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+			.replace(/[^a-z0-9]+/g, sep).replace(/^[^a-z]+/, '').slice(0, max).replace(/[^a-z0-9]+$/, '');
+	}
+
+	function uniqueId(base, self) {
+		var id = base, n = 2;
+
+		function taken() {
+			return state.campos.some(function (f) {
+				return f !== self && f.id === id;
+			});
+		}
+
+		while (id && taken()) {
+			id = base.slice(0, 28) + '_' + n++;
+		}
+
+		return id;
+	}
+
+	/* Problemas óbvios, para avisar antes de salvar. A validação completa é do servidor (FormSchema). */
+	function mapIssues(map, template) {
+		var issues = [], m, t = splitTarget(map.alvo), re = /\{([a-z][a-z0-9_]{0,31})(?:\.[a-zA-Z0-9_]+)?\}/g;
+
+		function exists(id) {
+			return state.campos.some(function (f) {
+				return f.id === id;
+			});
+		}
+
+		if (!map.alvo || ((t.base in cfg.target_prefixes) && !t.name)) {
+			issues.push('alvo do mapeamento incompleto');
+		}
+
+		while ((m = re.exec(template || '')) !== null) {
+			if (!exists(m[1])) {
+				issues.push('o campo {' + m[1] + '} não existe');
+			}
+		}
+
+		if (map.modo === 'substituir_prefixo' && !map.prefixo) {
+			issues.push('informe o prefixo dos grupos');
+		}
+
+		return issues;
+	}
+
+	function conditionIssues(cond) {
+		return (cond ? cond.regras : []).some(function (r) {
+			return !r.campo || !r.valores.length;
+		}) ? ['condição incompleta'] : [];
+	}
+
+	function fieldIssues(field) {
+		var issues = [];
+
+		if (!field.rotulo) {
+			issues.push('falta o rótulo');
+		}
+
+		if (!/^[a-z][a-z0-9_]{0,31}$/.test(field.id || '')) {
+			issues.push('ID vazio ou inválido');
+		}
+		else if (state.campos.some(function (f) { return f !== field && f.id === field.id; })) {
+			issues.push('ID repetido');
+		}
+
+		if (inArray(field.tipo, cfg.option_types) && !field.lista && !(field.opcoes || []).length) {
+			issues.push('sem opções');
+		}
+
+		if (field.tipo === 'tag_value' && !field.tag) {
+			issues.push('falta o nome da tag');
+		}
+
+		field.mapeamento.forEach(function (map) {
+			issues = issues.concat(mapIssues(map, map.padrao));
+		});
+
+		return issues.concat(conditionIssues(field.quando));
+	}
+
+	function fixedIssues(fixed) {
+		return (fixed.valor ? [] : ['falta o valor']).concat(mapIssues(fixed, fixed.valor),
+			conditionIssues(fixed.quando));
+	}
+
+	function conditionText(cond) {
+		if (!cond) {
+			return '';
+		}
+
+		return 'se ' + cond.regras.map(function (r) {
+			return (r.campo || '?') + (r.operador === 'diferente' ? ' ≠ ' : ' = ') + (r.valores.join(' / ') || '?');
+		}).join(cond.logica === 'ou' ? ' ou ' : ' e ');
+	}
+
+	/* ------------------------------------------------------------ caixas recolhíveis */
+
+	function stop(e) {
+		e.stopPropagation();
+	}
+
+	function chip(text, cls, title) {
+		return h('span', {class: 'hf-b-chip' + (cls ? ' ' + cls : ''), text: text, title: title || text});
+	}
+
+	function chevron(isOpen, label, onClick) {
+		return h('button', {type: 'button', class: 'hf-b-chevron' + (isOpen ? ' hf-open' : ''),
+			'aria-expanded': isOpen ? 'true' : 'false', 'aria-label': (isOpen ? 'Recolher ' : 'Expandir ') + label,
+			title: isOpen ? 'Recolher' : 'Expandir', on: {click: function (e) {
+				e.stopPropagation();
+				onClick();
+			}}});
+	}
+
+	function section(key, title, count, actions, body) {
+		var isOpen = !closedSections[key];
+
+		function toggle() {
+			closedSections[key] = isOpen;
+			render();
+		}
+
+		return h('section', {class: 'hf-b-section', 'data-section': key},
+			h('div', {class: 'hf-b-section-head', on: {click: toggle}},
+				chevron(isOpen, title, toggle),
+				h('h4', {text: title}),
+				count !== null ? chip(String(count)) : null,
+				h('span', {class: 'hf-b-spacer'}),
+				isOpen ? h('span', {class: 'hf-b-actions', on: {click: stop}}, actions) : null
+			),
+			isOpen ? h('div', {class: 'hf-b-section-body'}, body()) : null
+		);
+	}
+
+	function setAll(list, isOpen) {
+		list.forEach(function (item) {
+			opened[isOpen ? 'add' : 'delete'](item);
+		});
+		render();
+	}
+
+	function expandActions(list) {
+		return list.length > 1 ? [
+			button('Expandir tudo', function () { setAll(list, true); }, 'hf-b-link'),
+			button('Recolher tudo', function () { setAll(list, false); }, 'hf-b-link')
+		] : null;
+	}
+
+	function clearDrop() {
+		main.querySelectorAll('.hf-b-drop-after, .hf-b-drop-before').forEach(function (el) {
+			el.classList.remove('hf-b-drop-after', 'hf-b-drop-before');
+		});
+	}
+
+	/*
+	 * Cartão de campo ou valor fixo: cabeçalho com resumo, arrastável, e corpo montado só quando expandido.
+	 * opts: {list, i, name, summary(), issues(), duplicate(copy)?, body()}
+	 */
+	function card(item, opts) {
+		var isOpen = opened.has(item), list = opts.list, i = opts.i, box;
+		var head = h('div', {class: 'hf-b-summary'});
+		var warn = h('span', {class: 'hf-b-warn'});
+
+		function toggle() {
+			opened[isOpen ? 'delete' : 'add'](item);
+			render();
+		}
+
+		function refreshHead() {
+			var issues = opts.issues();
+
+			head.textContent = '';
+			append(head, opts.summary());
+			warn.hidden = !issues.length;
+			warn.textContent = '! ' + issues.length;
+			warn.title = issues.join('\n');
+			box.classList.toggle('hf-b-has-issue', issues.length > 0);
+		}
+
+		function isAfter(e) {
+			var r = box.getBoundingClientRect();
+
+			return e.clientY > r.top + r.height / 2;
+		}
+
+		function accepts() {
+			return drag && drag.list === list && drag.item !== item;
+		}
+
+		var handle = h('span', {class: 'hf-b-handle', title: 'Arraste para reordenar', 'aria-hidden': 'true',
+			text: '⠿', on: {
+				mousedown: function () { box.draggable = true; },
+				mouseup: function () { box.draggable = false; },
+				click: stop
+			}});
+
+		box = h('div', {class: 'hf-b-card' + (isOpen ? ' hf-open' : ''), on: {
+			dragstart: function (e) {
+				if (!box.draggable) {
+					return;
+				}
+
+				drag = {list: list, item: item};
+				e.dataTransfer.effectAllowed = 'move';
+				e.dataTransfer.setData('text/plain', '');
+				box.classList.add('hf-b-dragging');
+			},
+			dragend: function () {
+				drag = null;
+				box.draggable = false;
+				box.classList.remove('hf-b-dragging');
+				clearDrop();
+			},
+			dragover: function (e) {
+				if (accepts()) {
+					e.preventDefault();
+					clearDrop();
+					box.classList.add(isAfter(e) ? 'hf-b-drop-after' : 'hf-b-drop-before');
+				}
+			},
+			drop: function (e) {
+				if (!accepts()) {
+					return;
+				}
+
+				e.preventDefault();
+
+				var moved = drag.item, after = isAfter(e);
+
+				drag = null;
+				list.splice(list.indexOf(moved), 1);
+				list.splice(list.indexOf(item) + (after ? 1 : 0), 0, moved);
+				render();
+			}
+		}},
+			h('div', {class: 'hf-b-card-head', on: {click: toggle}},
+				handle,
+				chevron(isOpen, opts.name, toggle),
+				head,
+				warn,
+				h('span', {class: 'hf-b-actions', on: {click: stop}},
+					button('↑', function () { move(list, i, -1); render(); }, 'hf-b-icon', 'Subir'),
+					button('↓', function () { move(list, i, 1); render(); }, 'hf-b-icon', 'Descer'),
+					button('⧉', function () {
+						var copy = JSON.parse(JSON.stringify(item));
+
+						if (opts.duplicate) {
+							opts.duplicate(copy);
+						}
+
+						list.splice(i + 1, 0, copy);
+						opened.add(copy);
+						render();
+					}, 'hf-b-icon', 'Duplicar'),
+					button('✕', function () {
+						if (window.confirm('Remover ' + opts.name + '?')) {
+							list.splice(i, 1);
+							render();
+						}
+					}, 'hf-b-icon hf-b-danger', 'Remover')
+				)
+			),
+			isOpen ? h('div', {class: 'hf-b-card-body'}, opts.body()) : null
+		);
+
+		box.hfRefresh = refreshHead;
+
+		return box;
+	}
+
+	function group(title, body) {
+		return h('div', {class: 'hf-b-group'}, h('div', {class: 'hf-b-group-title', text: title}), body);
+	}
+
 	/* ------------------------------------------------------------ campo */
 
 	function fieldCard(field, i) {
+		return card(field, {
+			list: state.campos,
+			i: i,
+			name: 'o campo "' + (field.rotulo || field.id || 'sem rótulo') + '"',
+			issues: function () { return fieldIssues(field); },
+			duplicate: function (copy) {
+				copy.id = uniqueId((field.id || 'campo').slice(0, 28) + '_2', copy);
+			},
+			summary: function () {
+				var targets = field.mapeamento.map(function (m) { return m.alvo; }).filter(Boolean);
+				var list = cfg.lists.filter(function (l) { return l.id === field.lista; })[0];
+				var count = (field.lista ? (list ? list.itens : []) : (field.opcoes || [])).length;
+
+				return [
+					h('strong', {class: field.obrigatorio ? 'hf-p-req' : '', text: field.rotulo || '(sem rótulo)'}),
+					field.id ? h('span', {class: 'hf-b-id hf-mono', text: field.id}) : null,
+					chip(cfg.field_types[field.tipo] || field.tipo, 'hf-b-chip-type'),
+					inArray(field.tipo, cfg.option_types) ? chip(count + (count === 1 ? ' opção' : ' opções')) : null,
+					field.quando ? chip('condicional', 'hf-b-chip-cond', conditionText(field.quando)) : null,
+					targets.length ? chip('→ ' + targets.join(', '), 'hf-b-chip-map') : null
+				];
+			},
+			body: function () { return fieldBody(field); }
+		});
+	}
+
+	function fieldBody(field) {
 		var type = field.tipo;
 		var isText = inArray(type, cfg.text_types);
 		var isOption = inArray(type, cfg.option_types);
 		var isAllowed = inArray(type, cfg.allowed_types);
 		var isMultiCap = inArray(type, cfg.multi_capable);
 
-		field.mapeamento = field.mapeamento || [];
-
-		var typeOpts = entries(cfg.field_types);
-		var listOpts = [['', '— opções próprias (abaixo) —']].concat(cfg.lists.map(function (l) {
+		var listOpts = [['', '— opções próprias —']].concat(cfg.lists.map(function (l) {
 			return [l.id, l.nome + ' (' + l.id + ')'];
 		}));
 
-		var header = h('div', {class: 'hf-b-card-head'},
-			h('span', {class: 'hf-b-card-num', text: '#' + (i + 1)}),
-			h('strong', {text: field.rotulo || '(sem rótulo)'}),
-			h('span', {class: 'hf-b-muted', text: ' · ' + (cfg.field_types[type] || type) + (field.id ? ' · ' + field.id : '')}),
-			h('span', {class: 'hf-b-spacer'}),
-			button('↑', function () { move(state.campos, i, -1); render(); }, 'btn-alt hf-b-icon', 'Subir'),
-			button('↓', function () { move(state.campos, i, 1); render(); }, 'btn-alt hf-b-icon', 'Descer'),
-			button('Duplicar', function () {
-				var copy = JSON.parse(JSON.stringify(field));
-				copy.id = (copy.id || 'campo') + '_2';
-				state.campos.splice(i + 1, 0, copy);
-				render();
-			}, 'btn-alt'),
-			button('Remover', function () {
-				if (window.confirm('Remover o campo "' + (field.rotulo || field.id) + '"?')) {
-					state.campos.splice(i, 1);
-					render();
-				}
-			}, 'btn-alt hf-b-danger')
-		);
+		var idInput = textInput(field.id, function (v) {
+			field.id = v;
+			autoId.delete(field);
+		}, {placeholder: 'ex.: site', class: 'hf-mono'});
 
-		var body = h('div', {class: 'hf-b-card-body'},
+		var labelInput = textInput(field.rotulo, function (v) {
+			field.rotulo = v;
+
+			if (autoId.has(field)) {
+				field.id = uniqueId(slug(v, '_', 32), field);
+				idInput.value = field.id;
+			}
+		}, {'data-hf-focus': '1'});
+
+		// Depois de sair do rótulo o ID fica estável: outros campos já podem referenciá-lo.
+		labelInput.addEventListener('change', function () {
+			autoId.delete(field);
+		});
+
+		return [
 			h('div', {class: 'hf-b-row'},
-				prop('ID', textInput(field.id, function (v) { field.id = v; }, {placeholder: 'ex.: site'}),
-					'a-z, 0-9 e _. Usado em padrões: {id}'),
-				prop('Rótulo', textInput(field.rotulo, function (v) { field.rotulo = v; })),
-				prop('Tipo', select(type, typeOpts, function (v) {
+				prop('Rótulo', labelInput, null, 'hf-b-grow'),
+				prop('ID', idInput, 'Usado em padrões: {id}'),
+				prop('Tipo', select(type, entries(cfg.field_types), function (v) {
 					field.tipo = v;
 
 					if (v === 'zbx_host' && !field.mapeamento.length) {
@@ -2008,11 +2698,15 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 				}))
 			),
 			h('div', {class: 'hf-b-row'},
-				prop('', checkbox(field.obrigatorio, function (v) { field.obrigatorio = v; }, 'Obrigatório')),
-				prop('Ajuda', textInput(field.ajuda, function (v) { field.ajuda = v; }), null, 'hf-b-grow'),
+				prop('Ajuda', textInput(field.ajuda, function (v) { field.ajuda = v; },
+					{placeholder: 'texto exibido abaixo do campo'}), null, 'hf-b-grow'),
 				(type !== 'zbx_host')
 					? prop('Valor padrão', textInput(field.valor_padrao, function (v) { field.valor_padrao = v; }))
 					: null
+			),
+			h('div', {class: 'hf-b-row'},
+				checkbox(field.obrigatorio, function (v) { field.obrigatorio = v; }, 'Obrigatório'),
+				isMultiCap ? checkbox(field.multiplo, function (v) { field.multiplo = v; }, 'Permitir vários valores') : null
 			),
 			isText ? h('div', {class: 'hf-b-row'},
 				prop('Regex (opcional)', textInput(field.regex, function (v) { field.regex = v; },
@@ -2022,15 +2716,15 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 				prop('Nome da tag', textInput(field.tag, function (v) { field.tag = v; }, {placeholder: 'ex.: ambiente'}),
 					'Sem mapeamento explícito, o valor vai para tag:<nome>.')
 			) : null,
-			isOption ? h('div', {class: 'hf-b-row'},
+			isOption ? group('Opções', h('div', {class: 'hf-b-row'},
 				prop('Lista compartilhada', select(field.lista || '', listOpts, function (v) {
 					field.lista = v;
 					render();
 				}), 'Listas permitem usar atributos: {' + (field.id || 'campo') + '.atributo}'),
-				!field.lista ? prop('Opções', textArea(optionsToText(field.opcoes), function (v) {
+				!field.lista ? prop('Opções próprias', textArea(optionsToText(field.opcoes), function (v) {
 					field.opcoes = textToOptions(v);
 				}, {class: 'hf-mono', rows: 5, placeholder: 'VALOR | Rótulo'}), 'Uma por linha: VALOR | Rótulo', 'hf-b-grow') : null
-			) : null,
+			)) : null,
 			(type === 'zbx_hostgroup') ? h('div', {class: 'hf-b-row'},
 				prop('Prefixo dos grupos', textInput(field.prefixo, function (v) { field.prefixo = v; },
 					{placeholder: 'ex.: Sites/'}), 'Só grupos com este prefixo, que o usuário enxerga.', 'hf-b-grow')
@@ -2045,84 +2739,63 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 					field.grupo_templates = v;
 				}, {placeholder: 'Templates/Network devices'}), 'Usado se "Permitidos" estiver vazio.') : null
 			) : null,
-			isMultiCap ? h('div', {class: 'hf-b-row'},
-				prop('', checkbox(field.multiplo, function (v) { field.multiplo = v; }, 'Permitir vários valores'))
-			) : null,
-			h('div', {class: 'hf-b-row'},
-				prop('Exibir quando', conditionEditor(field, field.id), null, 'hf-b-grow')
-			),
-			mappingTable(field)
-		);
-
-		return h('div', {class: 'hf-b-card'}, header, body);
+			group('Exibir quando', conditionEditor(field, field.id)),
+			group('Mapeamento: em que atributo(s) do host este valor vira', mappingRows(field))
+		];
 	}
 
-	function mappingTable(field) {
-		var rows = field.mapeamento.map(function (map, j) {
-			return h('tr', null,
-				h('td', null, targetEditor(map)),
-				h('td', null, textInput(map.padrao, function (v) { map.padrao = v; },
-					{placeholder: 'vazio = o próprio valor', class: 'hf-mono'})),
-				h('td', null, modeEditor(map)),
-				h('td', null, button('✕', function () {
-					field.mapeamento.splice(j, 1);
-					render();
-				}, 'btn-alt hf-b-icon', 'Remover mapeamento'))
-			);
-		});
-
-		return h('div', {class: 'hf-b-maps'},
-			h('div', {class: 'hf-b-label', text: 'Mapeamento: em que atributo(s) do host este valor vira'}),
-			h('table', {class: 'hf-b-table'},
-				h('thead', null, h('tr', null,
-					h('th', {text: 'Alvo'}), h('th', {text: 'Padrão (opcional)'}), h('th', {text: 'Modo'}), h('th')
-				)),
-				h('tbody', null, rows.length ? rows : h('tr', null, h('td', {colspan: 4, class: 'hf-b-muted',
-					text: 'Sem mapeamento: o valor só aparece no resumo da solicitação.'})))
-			),
+	function mappingRows(field) {
+		return [
+			field.mapeamento.length ? null : h('div', {class: 'hf-b-hint hf-b-section-hint',
+				text: 'Sem mapeamento: o valor só aparece no resumo da solicitação.'}),
+			field.mapeamento.map(function (map, j) {
+				return h('div', {class: 'hf-b-map'},
+					targetEditor(map),
+					textInput(map.padrao, function (v) { map.padrao = v; },
+						{placeholder: 'padrão (vazio = o próprio valor)', class: 'hf-mono hf-b-map-value',
+							'aria-label': 'Padrão'}),
+					modeEditor(map),
+					button('✕', function () {
+						field.mapeamento.splice(j, 1);
+						render();
+					}, 'hf-b-icon hf-b-danger', 'Remover mapeamento')
+				);
+			}),
 			button('+ mapeamento', function () {
 				field.mapeamento.push({alvo: '', padrao: ''});
 				render();
 			})
-		);
+		];
 	}
 
 	/* ------------------------------------------------------------ valores fixos */
 
-	function fixedSection() {
-		state.valores_fixos = state.valores_fixos || [];
-
-		var rows = state.valores_fixos.map(function (fixed, j) {
-			return h('tr', null,
-				h('td', null, targetEditor(fixed)),
-				h('td', null, textInput(fixed.valor, function (v) { fixed.valor = v; },
-					{placeholder: 'ex.: producao ou {site}', class: 'hf-mono'})),
-				h('td', null, modeEditor(fixed)),
-				h('td', null, conditionEditor(fixed, null)),
-				h('td', null, button('✕', function () {
-					state.valores_fixos.splice(j, 1);
-					render();
-				}, 'btn-alt hf-b-icon', 'Remover'))
-			);
+	function fixedCard(fixed, j) {
+		return card(fixed, {
+			list: state.valores_fixos,
+			i: j,
+			name: 'o valor fixo "' + (fixed.alvo || 'sem alvo') + '"',
+			issues: function () { return fixedIssues(fixed); },
+			summary: function () {
+				return [
+					h('strong', {text: fixed.alvo || '(sem alvo)'}),
+					h('span', {class: 'hf-mono', text: '= ' + (fixed.valor || '—')}),
+					fixed.quando ? chip(conditionText(fixed.quando), 'hf-b-chip-cond') : null
+				];
+			},
+			body: function () {
+				return [
+					h('div', {class: 'hf-b-map'},
+						targetEditor(fixed),
+						textInput(fixed.valor, function (v) { fixed.valor = v; },
+							{placeholder: 'ex.: producao ou {site}', class: 'hf-mono hf-b-map-value',
+								'aria-label': 'Valor'}),
+						modeEditor(fixed)
+					),
+					group('Aplicar quando', conditionEditor(fixed, null))
+				];
+			}
 		});
-
-		return h('section', {class: 'hf-b-section'},
-			h('h4', {text: 'Valores fixos'}),
-			h('div', {class: 'hf-b-hint', text: 'Aplicados sem perguntar ao usuário (ex.: proxy, template ou tag '
-				+ 'sempre iguais para este formulário). Aceitam {campo} e condição.'}),
-			h('table', {class: 'hf-b-table'},
-				h('thead', null, h('tr', null,
-					h('th', {text: 'Alvo'}), h('th', {text: 'Valor'}), h('th', {text: 'Modo'}),
-					h('th', {text: 'Aplicar quando'}), h('th')
-				)),
-				h('tbody', null, rows.length ? rows : h('tr', null, h('td', {colspan: 5, class: 'hf-b-muted',
-					text: 'Nenhum valor fixo.'})))
-			),
-			button('+ valor fixo', function () {
-				state.valores_fixos.push({alvo: '', valor: ''});
-				render();
-			})
-		);
 	}
 
 	/* ------------------------------------------------------------ tela */
@@ -2144,12 +2817,23 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 		}
 	}
 
-	function metaSection() {
-		return h('section', {class: 'hf-b-section'},
+	function metaBody() {
+		var idInput = textInput(state.id, function (v) {
+			state.id = v;
+			autoId.delete(state);
+		}, {placeholder: 'novo-switch', class: 'hf-mono'});
+
+		return [
 			h('div', {class: 'hf-b-row'},
-				prop('ID do formulário', textInput(state.id, function (v) { state.id = v; },
-					{placeholder: 'novo-switch'}), 'Minúsculas, números, - e _'),
-				prop('Nome', textInput(state.nome, function (v) { state.nome = v; }), null, 'hf-b-grow'),
+				prop('Nome', textInput(state.nome, function (v) {
+					state.nome = v;
+
+					if (autoId.has(state)) {
+						state.id = slug(v, '-', 64);
+						idInput.value = state.id;
+					}
+				}), null, 'hf-b-grow'),
+				prop('ID do formulário', idInput, 'Minúsculas, números, - e _'),
 				prop('Tipo', select(state.tipo, entries(cfg.form_types), function (v) {
 					state.tipo = v;
 					ensureHostField();
@@ -2160,10 +2844,10 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 				prop('Descrição', textInput(state.descricao, function (v) { state.descricao = v; }), null, 'hf-b-grow'),
 				prop('Equipe responsável', textInput(state.equipe_responsavel, function (v) {
 					state.equipe_responsavel = v;
-				}, {placeholder: 'ex.: Equipe de redes'}), 'Destino do chamado na integração com o sistema de chamados.'),
-				prop('', checkbox(state.ativo !== false, function (v) { state.ativo = v; }, 'Ativo (visível aos usuários)'))
-			)
-		);
+				}, {placeholder: 'ex.: Equipe de redes'}), 'Destino do chamado.')
+			),
+			checkbox(state.ativo !== false, function (v) { state.ativo = v; }, 'Ativo (visível aos usuários)')
+		];
 	}
 
 	function helpSection() {
@@ -2181,43 +2865,158 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 		);
 	}
 
-	function render() {
-		root.textContent = '';
+	/* Adiciona já com o tipo escolhido, expandido e com o cursor no rótulo. */
+	function addFieldControl() {
+		return select('', [['', '+ Adicionar campo…']].concat(entries(cfg.field_types)), function (v) {
+			if (!v) {
+				return;
+			}
 
-		var tabs = h('div', {class: 'hf-b-tabs'},
-			button('Construtor visual', function () { switchTab('visual'); },
-				tab === 'visual' ? 'btn hf-b-tab-on' : 'btn-alt'),
-			button('JSON', function () { switchTab('json'); }, tab === 'json' ? 'btn hf-b-tab-on' : 'btn-alt')
-		);
+			var field = {id: '', rotulo: '', tipo: v, obrigatorio: false, ajuda: '', valor_padrao: '',
+				regex: '', quando: null, mapeamento: v === 'zbx_host' ? [{alvo: 'hostid', padrao: ''}] : []};
 
-		root.appendChild(tabs);
+			state.campos.push(field);
+			opened.add(field);
+			autoId.add(field);
+			render();
+			focusCard('campos', state.campos.length - 1);
+		}, {class: 'hf-b-add', 'aria-label': 'Adicionar campo'});
+	}
 
-		if (tab === 'json') {
-			root.appendChild(h('div', {class: 'hf-b-hint', text: 'Edite ou cole uma definição. Ela passa pela mesma '
-				+ 'validação do construtor ao salvar.'}));
-			root.appendChild(h('textarea', {id: 'hf-b-json', class: 'hf-mono hf-b-json', value: jsonText, spellcheck: 'false',
-				on: {input: function (e) { jsonText = e.target.value; }}}));
+	function focusCard(key, i) {
+		var el = main.querySelectorAll('[data-section="' + key + '"] .hf-b-card')[i];
 
+		if (!el) {
 			return;
 		}
 
-		root.appendChild(metaSection());
+		el.scrollIntoView({block: 'nearest'});
+		el.classList.add('hf-b-flash');
 
-		var fields = h('section', {class: 'hf-b-section'}, h('h4', {text: 'Campos'}));
+		var input = el.querySelector('[data-hf-focus]') || el.querySelector('select, input');
 
-		state.campos.forEach(function (field, i) {
-			fields.appendChild(fieldCard(field, i));
+		if (input) {
+			input.focus({preventScroll: true});
+		}
+	}
+
+	/* Redesenha a coluna de edição sem perder a rolagem nem o foco. */
+	function render() {
+		var focusable = 'input, select, textarea, button, summary';
+		var active = main.contains(document.activeElement) ? document.activeElement : null;
+		var index = active ? Array.prototype.indexOf.call(main.querySelectorAll(focusable), active) : -1;
+
+		main.style.minHeight = main.offsetHeight + 'px';
+		main.textContent = '';
+
+		if (tab === 'json') {
+			renderJson();
+		}
+		else {
+			renderVisual();
+		}
+
+		root.querySelectorAll('[data-tab]').forEach(function (b) {
+			var on = b.getAttribute('data-tab') === tab;
+
+			b.classList.toggle('hf-on', on);
+			b.setAttribute('aria-pressed', on ? 'true' : 'false');
 		});
 
-		fields.appendChild(button('+ campo', function () {
-			state.campos.push({id: '', rotulo: '', tipo: 'text', obrigatorio: false, ajuda: '', valor_padrao: '',
-				regex: '', quando: null, mapeamento: []});
-			render();
+		main.style.minHeight = '';
+
+		if (index !== -1) {
+			var next = main.querySelectorAll(focusable)[index];
+
+			if (next && next.tagName === active.tagName) {
+				next.focus({preventScroll: true});
+			}
+		}
+
+		changed();
+	}
+
+	function renderJson() {
+		var error = h('div', {class: 'hf-field-error'});
+
+		main.appendChild(h('div', {class: 'hf-b-hint', text: 'Edite ou cole uma definição. Ela passa pela mesma '
+			+ 'validação do construtor ao salvar.'}));
+		main.appendChild(h('textarea', {id: 'hf-b-json', class: 'hf-mono hf-b-json', value: jsonText, spellcheck: 'false',
+			'aria-label': 'Definição em JSON', on: {input: function (e) {
+				jsonText = e.target.value;
+
+				try {
+					loadState(JSON.parse(jsonText));
+					error.textContent = '';
+				}
+				catch (err) {
+					error.textContent = 'JSON inválido (o preview mostra a última versão válida): ' + err.message;
+				}
+			}}}));
+		main.appendChild(error);
+	}
+
+	function renderVisual() {
+		main.appendChild(section('meta', 'Dados do formulário', null, null, metaBody));
+
+		main.appendChild(section('campos', 'Campos', state.campos.length, expandActions(state.campos), function () {
+			return [
+				state.campos.length ? null : h('div', {class: 'hf-b-hint hf-b-section-hint', text: 'Nenhum campo ainda.'}),
+				state.campos.map(fieldCard),
+				addFieldControl()
+			];
 		}));
 
-		root.appendChild(fields);
-		root.appendChild(fixedSection());
-		root.appendChild(helpSection());
+		main.appendChild(section('fixos', 'Valores fixos', state.valores_fixos.length,
+			expandActions(state.valores_fixos), function () {
+				return [
+					h('div', {class: 'hf-b-hint hf-b-section-hint', text: 'Aplicados sem perguntar ao usuário (ex.: proxy, '
+						+ 'template ou tag sempre iguais). Aceitam {campo} e condição.'}),
+					state.valores_fixos.map(fixedCard),
+					button('+ valor fixo', function () {
+						var fixed = {alvo: '', valor: ''};
+
+						state.valores_fixos.push(fixed);
+						opened.add(fixed);
+						render();
+						focusCard('fixos', state.valores_fixos.length - 1);
+					})
+				];
+			}
+		));
+
+		main.appendChild(helpSection());
+	}
+
+	function isDirty() {
+		if (tab === 'json') {
+			// Com JSON válido, state acompanha o texto; inválido é sempre alteração pendente.
+			try {
+				JSON.parse(jsonText);
+			}
+			catch (e) {
+				return true;
+			}
+		}
+
+		return JSON.stringify(state) !== baseline;
+	}
+
+	/* Chamada a cada alteração: resumos dos cartões, preview e aviso de não salvo. */
+	function changed() {
+		main.querySelectorAll('.hf-b-card').forEach(function (el) {
+			el.hfRefresh();
+		});
+
+		var issues = state.campos.filter(function (f) { return fieldIssues(f).length; }).length
+			+ state.valores_fixos.filter(function (f) { return fixedIssues(f).length; }).length;
+		var status = document.getElementById('hf-b-status');
+		var dirty = isDirty();
+
+		status.textContent = (dirty ? '● Alterações não salvas' : 'Sem alterações')
+			+ (issues ? '  ·  ' + issues + (issues === 1 ? ' item a revisar' : ' itens a revisar') : '');
+		status.classList.toggle('hf-b-dirty', dirty);
+		preview.schedule();
 	}
 
 	function switchTab(next) {
@@ -2243,14 +3042,121 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 		}
 	}
 
+	function isObject(v) {
+		return !!v && typeof v === 'object' && !Array.isArray(v);
+	}
+
 	function loadState(def) {
-		if (!def || typeof def !== 'object' || Array.isArray(def)) {
+		if (!isObject(def)) {
 			throw new Error('a definição deve ser um objeto.');
 		}
 
-		def.campos = Array.isArray(def.campos) ? def.campos : [];
-		def.valores_fixos = Array.isArray(def.valores_fixos) ? def.valores_fixos : [];
+		def.campos = (Array.isArray(def.campos) ? def.campos : []).filter(isObject);
+		def.valores_fixos = (Array.isArray(def.valores_fixos) ? def.valores_fixos : []).filter(isObject);
+
+		def.campos.forEach(function (f) {
+			f.tipo = typeof f.tipo === 'string' ? f.tipo : 'text';
+			f.mapeamento = (Array.isArray(f.mapeamento) ? f.mapeamento : []).filter(isObject);
+			f.quando = normalizeCondition(f.quando);
+
+			['opcoes', 'permitidos'].forEach(function (k) {
+				if (k in f && !Array.isArray(f[k])) {
+					f[k] = [];
+				}
+			});
+		});
+		def.valores_fixos.forEach(function (f) {
+			f.quando = normalizeCondition(f.quando);
+		});
 		state = def;
+	}
+
+	/* Preferência de tela; localStorage pode estar bloqueado. */
+	function pref(value) {
+		try {
+			if (value === undefined) {
+				return window.localStorage.getItem('hostflow.preview');
+			}
+
+			window.localStorage.setItem('hostflow.preview', value);
+		}
+		catch (e) {
+			// sem persistência.
+		}
+
+		return null;
+	}
+
+	/* Cor de fundo do tema, para os painéis fixos não ficarem transparentes. */
+	function themeBackground() {
+		var el = root, color;
+
+		while (el) {
+			color = window.getComputedStyle(el).backgroundColor;
+
+			if (color && color !== 'transparent' && !/,\s*0\)$/.test(color)) {
+				return color;
+			}
+
+			el = el.parentElement;
+		}
+
+		return '#fff';
+	}
+
+	function editField(i) {
+		switchTab('visual');
+
+		if (tab !== 'visual') {
+			return;
+		}
+
+		closedSections.campos = false;
+		opened.add(state.campos[i]);
+		render();
+		focusCard('campos', i);
+	}
+
+	function buildShell(form) {
+		var aside = h('aside', {class: 'hf-p', 'aria-label': 'Preview ao vivo'});
+		var toggle = button('', function () {
+			setPreview(layout.classList.contains('hf-no-preview'));
+		}, 'btn-alt');
+
+		function setPreview(show) {
+			layout.classList.toggle('hf-no-preview', !show);
+			toggle.textContent = show ? 'Ocultar preview' : 'Mostrar preview';
+			toggle.setAttribute('aria-expanded', show ? 'true' : 'false');
+			pref(show ? '1' : '0');
+		}
+
+		function tabButton(id, text) {
+			var b = button(text, function () { switchTab(id); }, 'hf-p-tab');
+
+			b.setAttribute('data-tab', id);
+
+			return b;
+		}
+
+		form.style.setProperty('--hf-bg', themeBackground());
+		main = h('div', {class: 'hf-b-main'});
+		layout = h('div', {class: 'hf-b-layout'}, main, aside);
+		root.textContent = '';
+		append(root, [
+			h('div', {class: 'hf-b-toolbar'}, tabButton('visual', 'Construtor visual'), tabButton('json', 'JSON'),
+				h('span', {class: 'hf-b-spacer'}), toggle),
+			layout
+		]);
+		form.querySelector('.hf-builder-actions').appendChild(
+			h('span', {id: 'hf-b-status', class: 'hf-b-status', role: 'status'})
+		);
+
+		preview = window.HostFlowPreview.create(aside, {
+			cfg: cfg,
+			getDef: function () { return state; },
+			onEdit: editField
+		});
+		setPreview(pref() !== '0');
 	}
 
 	function init() {
@@ -2259,6 +3165,9 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 		if (!root) {
 			return;
 		}
+
+		var form = document.getElementById('hf-builder-form');
+		var submitting = false;
 
 		cfg = JSON.parse(root.getAttribute('data-config'));
 		loadState(JSON.parse(root.getAttribute('data-definition')));
@@ -2270,8 +3179,47 @@ cat > "$MOD/assets/js/hostflow.builder.js" <<'HOSTFLOW_EOF'
 			jsonText = raw;
 		}
 
+		if (!state.id && !form.querySelector('[name="original_id"]').value) {
+			autoId.add(state);
+		}
+
+		// Voltou com erro do servidor: o que está na tela ainda não foi salvo.
+		baseline = document.querySelector('.hf-alert-bad') ? '' : JSON.stringify(state);
+
+		// Formulário curto abre expandido; os demais, recolhidos para dar visão geral.
+		if (state.campos.length <= 2) {
+			state.campos.forEach(function (f) { opened.add(f); });
+		}
+
+		buildShell(form);
+
+		main.addEventListener('input', changed);
+		main.addEventListener('change', changed);
+
+		// Enter num campo não deve salvar o formulário inteiro.
+		root.addEventListener('keydown', function (e) {
+			if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+				e.preventDefault();
+			}
+		});
+
+		document.addEventListener('keydown', function (e) {
+			if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+				e.preventDefault();
+				document.getElementById('hf-save').click();
+			}
+		});
+
+		window.addEventListener('beforeunload', function (e) {
+			if (!submitting && isDirty()) {
+				e.preventDefault();
+				e.returnValue = '';
+			}
+		});
+
 		// Na aba JSON envia o texto como está: se for inválido, o servidor devolve o erro e preserva o texto.
-		document.getElementById('hf-builder-form').addEventListener('submit', function () {
+		form.addEventListener('submit', function () {
+			submitting = true;
 			document.getElementById('hf-definition').value = (tab === 'json') ? jsonText : JSON.stringify(state);
 		});
 
@@ -2301,6 +3249,586 @@ cat > "$MOD/assets/js/hostflow.common.js" <<'HOSTFLOW_EOF'
 			e.stopPropagation();
 		}
 	}, true);
+})();
+HOSTFLOW_EOF
+
+# ---- assets/js/hostflow.preview.js
+cat > "$MOD/assets/js/hostflow.preview.js" <<'HOSTFLOW_EOF'
+/*
+ * HostFlow: preview ao vivo do construtor.
+ *
+ * Desenha o formulário como o usuário o verá e mostra o host resultante. Espelha, só para exibição,
+ * as regras de Submission::visibility() e PayloadBuilder::build(). Nada daqui é enviado ou gravado:
+ * os controles não têm "name" e a validação definitiva continua no servidor.
+ */
+(function () {
+	'use strict';
+
+	var PLACEHOLDER = /\{([a-z][a-z0-9_]{0,31})(?:\.([a-zA-Z0-9_]{1,64}))?\}/g;
+
+	function has(arr, v) {
+		return (arr || []).indexOf(v) !== -1;
+	}
+
+	function el(tag, cls, text) {
+		var node = document.createElement(tag);
+
+		if (cls) {
+			node.className = cls;
+		}
+
+		if (text !== undefined) {
+			node.textContent = text;
+		}
+
+		return node;
+	}
+
+	function keyOf(field, i) {
+		return field.id || '#' + i;
+	}
+
+	function isMulti(field, cfg) {
+		return field.tipo === 'multiselect' || (has(cfg.multi_capable, field.tipo) && !!field.multiplo);
+	}
+
+	/* [[valor, rótulo, attrs], ...] ou null quando o preview não conhece a lista. */
+	function optionsOf(field, cfg) {
+		if (has(cfg.option_types, field.tipo)) {
+			if (field.lista) {
+				var list = cfg.lists.filter(function (l) {
+					return l.id === field.lista;
+				})[0];
+
+				return list ? list.itens : [];
+			}
+
+			return (field.opcoes || []).map(function (o) {
+				return [o.valor, o.rotulo || o.valor, {}];
+			});
+		}
+
+		if (has(cfg.allowed_types, field.tipo) && (field.permitidos || []).length) {
+			return field.permitidos.map(function (name) {
+				return [name, name, {}];
+			});
+		}
+
+		return null;
+	}
+
+	function attrOf(field, value, attr, cfg) {
+		var opt = (optionsOf(field, cfg) || []).filter(function (o) {
+			return o[0] === value;
+		})[0];
+
+		return (opt && opt[2] && Object.prototype.hasOwnProperty.call(opt[2], attr)) ? String(opt[2][attr]) : '';
+	}
+
+	/* Valor atual de um campo: o digitado no preview ou o valor padrão. */
+	function valueOf(field, key, values, cfg) {
+		var raw = (key in values) ? values[key] : (field.valor_padrao || '');
+
+		if (field.tipo === 'checkbox') {
+			return raw === '1' ? '1' : '0';
+		}
+
+		var opts = optionsOf(field, cfg);
+		var list = (Array.isArray(raw) ? raw : [raw]).map(function (v) {
+			return String(v).trim();
+		}).filter(function (v) {
+			return v !== '' && (opts === null || opts.some(function (o) {
+				return o[0] === v;
+			}));
+		});
+
+		return isMulti(field, cfg) ? list : (list[0] || '');
+	}
+
+	function conditionMet(cond, lookup) {
+		if (!cond || !cond.regras || !cond.regras.length) {
+			return true;
+		}
+
+		var results = cond.regras.map(function (rule) {
+			var hit = lookup(rule.campo).some(function (v) {
+				return has(rule.valores, v);
+			});
+
+			return rule.operador === 'diferente' ? !hit : hit;
+		});
+
+		return cond.logica === 'ou' ? has(results, true) : !has(results, false);
+	}
+
+	function asList(v) {
+		return (v === null || v === undefined) ? [] : (Array.isArray(v) ? v : [v]);
+	}
+
+	/* {chave: valor}, com null para campos ocultos. */
+	function resolveValues(def, values, cfg) {
+		var byKey = Object.create(null), visible = Object.create(null), out = Object.create(null);
+
+		def.campos.forEach(function (f, i) {
+			byKey[keyOf(f, i)] = f;
+		});
+
+		function isVisible(key, stack) {
+			if (key in visible) {
+				return visible[key];
+			}
+
+			if (!byKey[key] || has(stack, key)) {
+				return false;
+			}
+
+			var next = stack.concat([key]);
+
+			visible[key] = conditionMet(byKey[key].quando, function (ref) {
+				return isVisible(ref, next) ? asList(valueOf(byKey[ref], ref, values, cfg)) : [];
+			});
+
+			return visible[key];
+		}
+
+		Object.keys(byKey).forEach(function (key) {
+			out[key] = isVisible(key, []) ? valueOf(byKey[key], key, values, cfg) : null;
+		});
+
+		return out;
+	}
+
+	/* Resultado: {itens: [{alvo, modo, prefixo, valor}], pendentes: n} */
+	function buildResult(def, resolved, cfg) {
+		var items = [], pending = 0, byId = Object.create(null);
+
+		def.campos.forEach(function (f) {
+			if (f.id) {
+				byId[f.id] = f;
+			}
+		});
+
+		function resolve(template, selfId, selfValue) {
+			var failed = false;
+			var text = String(template || '').replace(PLACEHOLDER, function (m, ref, attr) {
+				var v = (selfId && ref === selfId) ? selfValue : asList(resolved[ref])[0];
+
+				if (v && attr) {
+					v = byId[ref] ? attrOf(byId[ref], v, attr, cfg) : '';
+				}
+
+				if (!v) {
+					failed = true;
+
+					return '';
+				}
+
+				return v;
+			});
+
+			return failed ? null : text;
+		}
+
+		function isList(target) {
+			return target === 'groups[]' || target === 'templates[]' || target.indexOf('tag:') === 0;
+		}
+
+		function apply(map, value) {
+			var target = map.alvo || '';
+
+			if (!target || value === '') {
+				return;
+			}
+
+			if (value === null) {
+				pending++;
+
+				return;
+			}
+
+			items = items.filter(function (it) {
+				if (isList(target)) {
+					return !(it.alvo === target && it.valor === value && it.modo === map.modo
+						&& it.prefixo === map.prefixo);
+				}
+
+				// proxy e grupo de proxies se excluem; os demais alvos guardam só o último valor.
+				return it.alvo !== target
+					&& !(target === 'proxy' && it.alvo === 'proxy_group')
+					&& !(target === 'proxy_group' && it.alvo === 'proxy');
+			});
+			items.push({alvo: target, modo: map.modo, prefixo: map.prefixo, valor: value});
+		}
+
+		def.campos.forEach(function (field, i) {
+			var list = asList(resolved[keyOf(field, i)]).filter(function (v) {
+				return v !== '';
+			});
+			var maps = field.mapeamento || [];
+
+			if (field.tipo === 'tag_value' && !maps.length && field.tag) {
+				maps = [{alvo: 'tag:' + field.tag, padrao: ''}];
+			}
+
+			maps.forEach(function (map) {
+				(isList(map.alvo || '') ? list : list.slice(0, 1)).forEach(function (v) {
+					apply(map, map.padrao ? resolve(map.padrao, field.id, v) : v);
+				});
+			});
+		});
+
+		(def.valores_fixos || []).forEach(function (fixed) {
+			if (conditionMet(fixed.quando, function (ref) { return asList(resolved[ref]); })) {
+				apply(fixed, resolve(fixed.valor, null, null));
+			}
+		});
+
+		return {itens: items, pendentes: pending};
+	}
+
+	function fieldWarning(field, value) {
+		if (Array.isArray(value) || !value) {
+			return '';
+		}
+
+		// Só IPv4; IPv6 fica para o servidor.
+		if (field.tipo === 'ip' && value.indexOf(':') === -1
+				&& !/^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(value)) {
+			return 'Endereço IP inválido.';
+		}
+
+		if (field.regex) {
+			try {
+				if (!new RegExp(field.regex, 'u').test(value)) {
+					return 'Formato inválido. ' + (field.ajuda || '');
+				}
+			}
+			catch (e) {
+				// Sintaxe só do PCRE: quem decide é o servidor.
+			}
+		}
+
+		return '';
+	}
+
+	function groupLabel(target) {
+		if (target.indexOf('host.') === 0) { return 'Host'; }
+		if (target.indexOf('interface.') === 0) { return 'Interface'; }
+		if (target.indexOf('tag:') === 0) { return 'Tags'; }
+		if (target.indexOf('macro:') === 0) { return 'Macros'; }
+		if (target.indexOf('inventory.') === 0) { return 'Inventário'; }
+		if (target === 'groups[]') { return 'Grupos de hosts'; }
+		if (target === 'templates[]') { return 'Templates'; }
+		if (target === 'proxy' || target === 'proxy_group') { return 'Monitorado por'; }
+
+		return 'Operação';
+	}
+
+	function itemLabel(it, cfg) {
+		var m = /^(tag:|macro:|inventory\.)(.*)$/.exec(it.alvo);
+
+		if (m) {
+			return m[2];
+		}
+
+		if (it.alvo === 'groups[]') {
+			return it.modo === 'substituir_prefixo' ? 'substitui ' + (it.prefixo || '') : 'adiciona';
+		}
+
+		if (it.alvo === 'templates[]') {
+			return it.modo || 'vincular';
+		}
+
+		return String(cfg.targets[it.alvo] || it.alvo).replace(/^(Host|Interface): /, '').replace(/ \(.*\)$/, '');
+	}
+
+	/* opts: {cfg, getDef(), onEdit(index)} */
+	function create(root, opts) {
+		var cfg = opts.cfg, values = Object.create(null), view = 'form', timer = null, rows = [];
+
+		var tabs = el('div', 'hf-p-tabs');
+		var body = el('div', 'hf-p-body');
+		var tabEls = {};
+
+		[['form', 'Formulário'], ['result', 'Host resultante']].forEach(function (t) {
+			var b = el('button', 'hf-p-tab', t[1]);
+
+			b.type = 'button';
+			b.addEventListener('click', function () {
+				view = t[0];
+				refresh();
+			});
+			tabEls[t[0]] = b;
+			tabs.appendChild(b);
+		});
+
+		var reset = el('button', 'hf-p-reset', 'Limpar teste');
+
+		reset.type = 'button';
+		reset.title = 'Apaga os valores digitados no preview';
+		reset.addEventListener('click', function () {
+			values = Object.create(null);
+			refresh();
+		});
+		tabs.appendChild(reset);
+		root.appendChild(tabs);
+		root.appendChild(body);
+
+		function control(field, key) {
+			var current = valueOf(field, key, values, cfg);
+			var options = optionsOf(field, cfg);
+			var node;
+
+			function set(v) {
+				values[key] = v;
+				update();
+			}
+
+			function check(label, checked, onChange) {
+				var wrap = el('label', 'hf-p-check');
+				var box = el('input');
+
+				box.type = 'checkbox';
+				box.checked = checked;
+				box.addEventListener('change', function () {
+					onChange(box.checked);
+				});
+				wrap.appendChild(box);
+				wrap.appendChild(document.createTextNode(' ' + label));
+
+				return wrap;
+			}
+
+			if (field.tipo === 'checkbox') {
+				node = check('', current === '1', function (on) {
+					set(on ? '1' : '0');
+				});
+				node.firstChild.setAttribute('aria-label', field.rotulo || field.id || '');
+
+				return node;
+			}
+
+			if (options && !options.length) {
+				return el('div', 'hf-p-empty', 'Nenhuma opção cadastrada.');
+			}
+
+			if (options && isMulti(field, cfg)) {
+				node = el('div', 'hf-p-checklist');
+				options.forEach(function (o) {
+					node.appendChild(check(o[1], has(current, o[0]), function (on) {
+						var list = valueOf(field, key, values, cfg).filter(function (v) {
+							return v !== o[0];
+						});
+
+						set(on ? list.concat([o[0]]) : list);
+					}));
+				});
+
+				return node;
+			}
+
+			if (options) {
+				node = el('select');
+				[['', '— selecione —']].concat(options).forEach(function (o) {
+					var opt = el('option', '', o[1]);
+
+					opt.value = o[0];
+					opt.selected = o[0] === current;
+					node.appendChild(opt);
+				});
+				node.addEventListener('change', function () {
+					set(node.value);
+				});
+			}
+			else {
+				node = el(field.tipo === 'textarea' ? 'textarea' : 'input');
+
+				if (field.tipo !== 'textarea') {
+					node.type = 'text';
+				}
+
+				node.value = Array.isArray(current) ? current.join(', ') : current;
+
+				if (field.tipo === 'ip') {
+					node.placeholder = '192.0.2.10';
+				}
+				else if (field.tipo.indexOf('zbx_') === 0) {
+					node.placeholder = field.tipo === 'zbx_hostgroup' && field.prefixo
+						? 'simule um grupo: ' + field.prefixo + '…'
+						: 'simule um valor (a lista real vem do Zabbix)';
+				}
+
+				node.addEventListener('input', function () {
+					set(isMulti(field, cfg) ? node.value.split(',') : node.value);
+				});
+			}
+
+			node.setAttribute('aria-label', field.rotulo || field.id || '');
+
+			return node;
+		}
+
+		function renderForm(def) {
+			var paper = el('div', 'hf-p-paper');
+
+			paper.appendChild(el('div', 'hf-p-title', def.nome || 'Formulário sem nome'));
+
+			if (def.descricao) {
+				paper.appendChild(el('div', 'hf-p-desc', def.descricao));
+			}
+
+			if (def.ativo === false) {
+				paper.appendChild(el('div', 'hf-p-note', 'Inativo: os usuários não veem este formulário.'));
+			}
+
+			if (def.tipo !== 'create') {
+				paper.appendChild(el('div', 'hf-p-note',
+					'No uso real, os demais campos aparecem depois de escolher o host, já preenchidos com os valores atuais.'));
+			}
+
+			rows = def.campos.map(function (field, i) {
+				var row = el('div', 'hf-p-field');
+				var label = el('button', 'hf-p-label' + (field.obrigatorio ? ' hf-p-req' : ''),
+					field.rotulo || '(sem rótulo)');
+				var warn = el('div', 'hf-field-error');
+
+				label.type = 'button';
+				label.title = 'Editar este campo';
+				label.addEventListener('click', function () {
+					opts.onEdit(i);
+				});
+
+				row.appendChild(label);
+				row.appendChild(control(field, keyOf(field, i)));
+
+				if (field.ajuda) {
+					row.appendChild(el('div', 'hf-p-hint', field.ajuda));
+				}
+
+				row.appendChild(warn);
+				paper.appendChild(row);
+
+				return {field: field, key: keyOf(field, i), row: row, warn: warn};
+			});
+
+			var just = el('div', 'hf-p-field');
+			var area = el('textarea');
+
+			area.disabled = true;
+			area.rows = 2;
+			just.appendChild(el('div', 'hf-p-label hf-p-req', 'Justificativa'));
+			just.appendChild(area);
+			paper.appendChild(just);
+
+			var send = el('button', 'btn', 'Enviar solicitação');
+
+			send.type = 'button';
+			send.disabled = true;
+			paper.appendChild(send);
+
+			body.appendChild(paper);
+			body.appendChild(el('div', 'hf-p-foot'));
+		}
+
+		function renderResult(def, resolved) {
+			var result = buildResult(def, resolved, cfg);
+			var groups = [], byLabel = Object.create(null);
+
+			result.itens.forEach(function (it) {
+				var label = groupLabel(it.alvo);
+
+				if (!byLabel[label]) {
+					byLabel[label] = [];
+					groups.push(label);
+				}
+
+				byLabel[label].push(it);
+			});
+
+			body.appendChild(el('div', 'hf-p-hint',
+				'Calculado com os valores que você preencheu na aba Formulário.'));
+
+			if (!groups.length) {
+				body.appendChild(el('div', 'hf-p-empty', 'Nada mapeado ainda. Preencha o formulário de teste.'));
+			}
+
+			groups.forEach(function (label) {
+				var box = el('div', 'hf-p-group');
+
+				box.appendChild(el('div', 'hf-p-group-title', label));
+				byLabel[label].forEach(function (it) {
+					var line = el('div', 'hf-p-line');
+
+					line.appendChild(el('span', 'hf-p-key', itemLabel(it, cfg)));
+					line.appendChild(el('span', 'hf-p-val hf-mono', it.valor));
+					box.appendChild(line);
+				});
+				body.appendChild(box);
+			});
+
+			if (result.pendentes) {
+				body.appendChild(el('div', 'hf-p-note', result.pendentes
+					+ (result.pendentes === 1 ? ' item ignorado' : ' itens ignorados')
+					+ ' por enquanto: o padrão usa um campo ou atributo vazio.'));
+			}
+		}
+
+		/* Atualiza visibilidade e avisos sem recriar os controles (mantém o foco de quem digita no preview). */
+		function update() {
+			var resolved = resolveValues(opts.getDef(), values, cfg);
+			var hidden = 0;
+
+			rows.forEach(function (r) {
+				var value = resolved[r.key];
+
+				r.row.classList.toggle('hf-hidden', value === null);
+				r.warn.textContent = fieldWarning(r.field, value);
+				hidden += value === null ? 1 : 0;
+			});
+
+			var foot = body.querySelector('.hf-p-foot');
+
+			if (foot) {
+				foot.textContent = hidden
+					? hidden + (hidden === 1 ? ' campo oculto' : ' campos ocultos') + ' por condição.'
+					: '';
+			}
+		}
+
+		function refresh() {
+			var def = opts.getDef();
+			var scroll = body.scrollTop;
+
+			clearTimeout(timer);
+			rows = [];
+			body.textContent = '';
+
+			Object.keys(tabEls).forEach(function (k) {
+				tabEls[k].classList.toggle('hf-on', k === view);
+				tabEls[k].setAttribute('aria-pressed', k === view ? 'true' : 'false');
+			});
+
+			if (view === 'form') {
+				renderForm(def);
+				update();
+			}
+			else {
+				renderResult(def, resolveValues(def, values, cfg));
+			}
+
+			body.scrollTop = scroll;
+		}
+
+		return {
+			refresh: refresh,
+			schedule: function () {
+				clearTimeout(timer);
+				timer = setTimeout(refresh, 120);
+			}
+		};
+	}
+
+	window.HostFlowPreview = {create: create, resolveValues: resolveValues, buildResult: buildResult};
 })();
 HOSTFLOW_EOF
 
@@ -5554,7 +7082,7 @@ cat > "$MOD/manifest.json" <<'HOSTFLOW_EOF'
 	"id": "hostflow",
 	"name": "HostFlow - Solicitações de hosts",
 	"namespace": "HostFlow",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"author": "HostFlow",
 	"description": "Formulários padronizados para solicitar criação, alteração, movimentação e exclusão de hosts.",
 	"actions": {
@@ -5607,7 +7135,7 @@ cat > "$MOD/manifest.json" <<'HOSTFLOW_EOF'
 	},
 	"assets": {
 		"css": ["hostflow.css"],
-		"js": ["hostflow.common.js", "hostflow.builder.js", "hostflow.request.js"]
+		"js": ["hostflow.common.js", "hostflow.preview.js", "hostflow.builder.js", "hostflow.request.js"]
 	}
 }
 HOSTFLOW_EOF
@@ -5929,7 +7457,14 @@ if ($data['mode'] === 'picker') {
 			);
 		}
 
-		$page->addItem([(new CTag('h3', true, $type_label))->addClass('hf-section-title'), $cards]);
+		$page->addItem(
+			(new CTag('details', true, [
+				new CTag('summary', true, $type_label.' ('.count($by_type[$type]).')'),
+				$cards
+			]))
+				->addClass('hf-box')
+				->setAttribute('open', 'open')
+		);
 	}
 
 	$page->show();
@@ -5969,17 +7504,24 @@ if ($data['mode'] === 'done') {
 	}
 
 	$page->addItem([
-		(new CTag('h3', true, _('Dados informados')))->addClass('hf-section-title'),
-		$summary,
-		(new CTag('h3', true, $data['form']['tipo'] === 'create' ? _('Host a ser criado') : _('Alterações propostas')))
-			->addClass('hf-section-title'),
-		$diff,
+		(new CTag('details', true, [new CTag('summary', true, _('Dados informados')), $summary]))
+			->addClass('hf-box')
+			->setAttribute('open', 'open'),
+		(new CTag('details', true, [
+			new CTag('summary', true, $data['form']['tipo'] === 'create'
+				? _('Host a ser criado')
+				: _('Alterações propostas')
+			),
+			$diff
+		]))
+			->addClass('hf-box')
+			->setAttribute('open', 'open'),
 		(new CTag('details', true, [
 			new CTag('summary', true, _('Payload técnico (JSON)')),
 			(new CTag('pre', true, json_encode($s['payload'],
 				JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
 			)))->addClass('hf-mono hf-json')
-		]))->addClass('hf-details'),
+		]))->addClass('hf-box'),
 		(new CDiv([
 			new CRedirectButton(_('Nova solicitação'), $new_url),
 			(new CRedirectButton(_('Outra com este formulário'), (new CUrl('zabbix.php'))
